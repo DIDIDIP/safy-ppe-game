@@ -1,0 +1,601 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta charset="utf-8">
+<title>공장 안전장비 착용</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE game — a hands-on factory safety dress-up
+   IDEA the PPE rack at a factory zone entrance: gear on the rack, a worker, a zone sign that says what you need
+   PICTURE live 3D worker + gear rack; gear flies on and off the body
+   COLOUR charcoal shop floor, safety yellow #FFC21A, hi-vis lime, go-green / stop-red for the gate
+   TYPE IBM Plex Sans KR 700 + 400
+   LAYOUT one screen: title + zone sign row, 3D stage, gear buttons and the enter button in a bottom bar */
+:root{color-scheme:dark;--bg:#16181c;--panel:#202329;--edge:#363a43;--ink:#f1f2f4;--mute:#a9adb5;--yel:#ffc21a;--go:#3ccf7a;--stop:#ff5a5f}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "IBM Plex Sans KR",system-ui,sans-serif;overflow:hidden;display:flex;flex-direction:column}
+.pad{padding-left:max(4vw,16px,env(safe-area-inset-left,0px));padding-right:max(4vw,16px,env(safe-area-inset-right,0px))}
+header{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 24px;padding-top:max(12px,env(safe-area-inset-top,0px));padding-bottom:10px}
+h1{margin:0;font-size:clamp(24px,3.2vw,34px);line-height:1.1;letter-spacing:-.02em}
+h1+p{margin:2px 0 0;color:var(--mute);font-size:14px}
+#zone{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;padding:8px 14px;border-radius:12px;background:#1d1a10;border:2px solid var(--yel)}
+#zone b{font-size:18px;white-space:nowrap}
+#zone .n{font-size:13px;color:var(--yel);white-space:nowrap;font-variant-numeric:tabular-nums}
+#need{display:flex;flex-wrap:wrap;gap:6px}
+.chip{font-size:13px;padding:2px 10px;border-radius:999px;border:1px solid #5b5440;color:#d8cfae;white-space:nowrap}
+.chip.ok{border-color:var(--go);color:var(--go)}
+.chip.ok::before{content:"✓ "}
+#stage{position:relative;flex:1;min-height:240px;touch-action:none;cursor:grab}
+#stage.drag{cursor:grabbing}
+#stage.hot{cursor:pointer}
+#stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block;filter:saturate(.78) contrast(1.12) brightness(.98) sepia(.08)}
+#vig{position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at 45% 45%,transparent 55%,rgba(0,0,0,.55) 100%)}
+#msg{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);max-width:calc(100% - 32px);padding:10px 18px;border-radius:12px;font-weight:600;text-align:center;pointer-events:none;opacity:0;transition:opacity .25s}
+#msg.show{opacity:1}
+#msg.go{background:var(--go);color:#0c2416}
+#msg.stop{background:var(--stop);color:#2b0a0b}
+#msg.info{background:var(--yel);color:#231a00}
+#bar{display:flex;flex-wrap:wrap;gap:8px;align-items:stretch;padding-top:10px;padding-bottom:max(12px,env(safe-area-inset-bottom,0px));background:var(--panel);border-top:1px solid var(--edge)}
+#gear{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:6px;flex:1 1 640px}
+.g{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:64px;padding:4px 2px;border-radius:10px;border:1.5px solid var(--edge);background:var(--bg);color:var(--ink);font:600 13px "IBM Plex Sans KR",system-ui,sans-serif;cursor:pointer}
+.g svg{width:30px;height:30px}
+.g:hover{border-color:#5d626c}
+.g[aria-pressed=true]{border-color:var(--yel);background:#2a2614;color:var(--yel)}
+.g.need{box-shadow:inset 0 -3px 0 #8a7a3a}
+button:focus-visible{outline:2px solid var(--yel);outline-offset:2px}
+#side{display:flex;gap:6px;flex:1 1 260px}
+.sm{flex:1;min-height:44px;padding:0 10px;border-radius:10px;border:1px solid var(--edge);background:transparent;color:var(--ink);font:600 14px "IBM Plex Sans KR",system-ui,sans-serif;cursor:pointer;white-space:nowrap}
+.sm:hover{background:#2a2e35}
+#enter{flex:1.6;background:var(--yel);border-color:var(--yel);color:#231a00;font-size:16px}
+#enter:hover{background:#ffd35a}
+@media(max-width:700px){#gear{grid-template-columns:repeat(4,minmax(0,1fr))}.g{min-height:54px}.g svg{width:24px;height:24px}h1+p{display:none}}
+</style>
+</head>
+<body>
+
+
+<header class="pad">
+  <div><h1>공장 안전장비 착용</h1><p>장비를 눌러 입고 벗기 · 끌어서 돌려 보기</p></div>
+  <div id="zone" aria-live="polite"><span class="n" id="zn"></span><b id="zname"></b><div id="need"></div></div>
+</header>
+<div id="stage" aria-label="3D 작업자와 안전장비 보관대"><div id="vig"></div><div id="msg"></div></div>
+<div id="bar" class="pad">
+  <div id="gear"></div>
+  <div id="side">
+    <button class="sm" id="b-none">모두 벗기</button>
+    <button class="sm" id="enter">입장하기</button>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/environments/RoomEnvironment.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/lights/RectAreaLightUniformsLib.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/loaders/GLTFLoader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/utils/BufferGeometryUtils.js"></script>
+<script src="worker_glb.js"></script>
+<script>
+{
+const T = THREE;
+const ICON = {
+  hat:'<path d="M7 26a13 13 0 0 1 26 0z" fill="#f4f4f2"/><rect x="4" y="25" width="32" height="4" rx="2" fill="#cfcfcb"/><rect x="18" y="12" width="4" height="13" rx="2" fill="#cfcfcb"/>',
+  goggles:'<path d="M5 16q15-6 30 0v8q-6 4-11 0h-8q-5 4-11 0z" fill="#8fd3ff" stroke="#2b3a46" stroke-width="2"/>',
+  ear:'<path d="M9 22a11 11 0 0 1 22 0" fill="none" stroke="#e23b3b" stroke-width="4"/><rect x="4" y="19" width="9" height="13" rx="4" fill="#e23b3b"/><rect x="27" y="19" width="9" height="13" rx="4" fill="#e23b3b"/>',
+  mask:'<path d="M9 16q11-9 22 0l-3 14q-8 5-16 0z" fill="#f2f2ee"/><circle cx="20" cy="22" r="4" fill="#9aa0a8"/>',
+  jacket:'<path d="M12 4h3v8h10V4h3v10l2 4v18h-8l-2-14-2 14h-8V18l2-4z" fill="#5b86c4"/><rect x="15" y="14" width="10" height="6" rx="1" fill="#3f6aa6"/>',
+  vest:'<path d="M10 6h6l4 6 4-6h6l3 10v18H7V16z" fill="#c8f21e"/><path d="M19 12h2v22h-2z" fill="#16181c"/><rect x="7" y="22" width="26" height="3" fill="#c9cdd2"/><rect x="7" y="28" width="26" height="3" fill="#c9cdd2"/>',
+  gloves:'<path d="M12 34V18l-3-6 3-1 3 5V8h3v9V6h3v11V8h3v10l3-5 3 1-5 11v9z" fill="#ff8a1f"/>',
+  boots:'<path d="M8 6h12v18l12 4v6H8z" fill="#3a2a1e"/><rect x="20" y="28" width="12" height="6" fill="#ffc21a"/><rect x="8" y="31" width="24" height="3" fill="#111"/>'
+};
+const NAMES = {hat:'안전모', goggles:'보안경', ear:'귀마개', mask:'방진 마스크', jacket:'작업복', vest:'안전조끼', gloves:'안전장갑', boots:'안전화'};
+const ZONES = [
+  {name:'조립 라인', need:['hat','vest','boots']},
+  {name:'프레스 · 소음 구역', need:['hat','ear','goggles','boots']},
+  {name:'용접 구역', need:['hat','goggles','gloves','jacket','boots']},
+  {name:'분진 구역', need:['hat','mask','goggles','jacket']},
+  {name:'화학 · 도장 구역', need:['mask','goggles','gloves','jacket','boots']}
+];
+
+// ---------- three setup ----------
+const stage = document.getElementById('stage');
+const renderer = new T.WebGLRenderer({antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFSoftShadowMap;
+renderer.outputEncoding = T.sRGBEncoding;
+renderer.toneMapping = T.ACESFilmicToneMapping; renderer.toneMappingExposure = .95;
+renderer.physicallyCorrectLights = false;
+stage.prepend(renderer.domElement);
+const scene = new T.Scene(); scene.background = new T.Color(0x15171b);
+scene.fog = new T.Fog(0x3a3630, 3.5, 11); scene.background = new T.Color(0x2a2824);
+const camera = new T.PerspectiveCamera(24, 1, 0.1, 60);
+{ const pm = new T.PMREMGenerator(renderer); scene.environment = pm.fromScene(new T.RoomEnvironment(), .04).texture; }
+scene.add(new T.HemisphereLight(0xc9d6e6, 0x3a3226, .45));
+const sun = new T.DirectionalLight(0xffe2b8, 1.25);
+sun.position.set(-2.2, 4.2, 3.4); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, {left:-2.4, right:2.6, top:2.8, bottom:-.6, near:.5, far:12});
+sun.shadow.bias = -.0003; sun.shadow.normalBias = .02; sun.shadow.radius = 4;
+scene.add(sun);
+const rim = new T.DirectionalLight(0x9fc4ff, .55); rim.position.set(2.5, 2.5, -2.5); scene.add(rim);
+T.RectAreaLightUniformsLib.init();
+for (const [c, i, w, h, pos, look] of [[0xfff1e0, 1.6, 1.6, 1.2, [-1.6, 2.2, 2.2], [-.3, 1.3, 0]], [0xb8cce6, .8, 2, 1.2, [2.4, 1.8, 1.6], [0, 1.1, 0]], [0xffffff, .8, 2.5, 1.5, [0, 3.2, .4], [0, 0, 0]]]){
+  const l = new T.RectAreaLight(c, i, w, h); l.position.set(...pos); l.lookAt(...look); scene.add(l);
+}
+sun.intensity = 1.9; sun.position.set(-3.2, 4.6, 2.4); sun.shadow.radius = 2; 
+
+// ---------- textures (canvas) ----------
+function ctex(w, h, draw, rx=1, ry=1, linear){
+  const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h);
+  const t = new T.CanvasTexture(c); t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(rx, ry);
+  t.encoding = linear ? T.LinearEncoding : T.sRGBEncoding; t.anisotropy = 8; return t;
+}
+let seed = 7; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+const weave = (rx, ry) => ctex(64, 64, (x, w, h) => {
+  x.fillStyle = '#fff'; x.fillRect(0, 0, w, h);
+  for (let i = 0; i < h; i += 4){ x.fillStyle = 'rgba(0,0,0,.07)'; x.fillRect(0, i, w, 2); }
+  for (let i = 0; i < w; i += 4){ x.fillStyle = 'rgba(0,0,0,.045)'; x.fillRect(i, 0, 2, h); }
+}, rx, ry);
+const noiseH = (n, rx, ry, dot=2) => ctex(256, 256, (x, w, h) => { x.fillStyle = '#808080'; x.fillRect(0, 0, w, h);
+  for (let i = 0; i < n; i++){ const g = rnd()*255|0; x.fillStyle = `rgba(${g},${g},${g},.5)`; x.beginPath(); x.arc(rnd()*w, rnd()*h, .5 + rnd()*dot, 0, 7); x.fill(); } }, rx, ry, true);
+const weaveH = (rx, ry) => ctex(64, 64, (x, w, h) => { for (let j = 0; j < h; j++) for (let i = 0; i < w; i++){
+  const v = 128 + 70*Math.sin(i*Math.PI/2)*((j>>1)%2 ? 1 : -1) + 40*Math.sin(j*Math.PI/2); x.fillStyle = `rgb(${v|0},${v|0},${v|0})`; x.fillRect(i, j, 1, 1); } }, rx, ry, true);
+const BH = {
+  skin:noiseH(9000, 3, 3, 1), leather:noiseH(1800, 6, 6, 4), concrete:noiseH(6000, 8, 8, 2.5), plastic:noiseH(3000, 4, 4, 1),
+  hair:ctex(256, 256, (x, w, h) => { x.fillStyle = '#808080'; x.fillRect(0, 0, w, h); for (let i = 0; i < 1400; i++){ const g = rnd()*255|0, X = rnd()*w, Y = rnd()*h; x.strokeStyle = `rgba(${g},${g},${g},.6)`; x.lineWidth = .7; x.beginPath(); x.moveTo(X, Y); x.lineTo(X + 2 - rnd()*4, Y + 18 + rnd()*20); x.stroke(); } }, 4, 3, true),
+  tee:weaveH(40, 40), jacket:weaveH(36, 44), denim:weaveH(30, 60),
+  knit:ctex(32, 32, (x) => { for (let i = 0; i < 32; i++){ const v = 128 + 110*Math.sin(i*Math.PI/4); x.fillStyle = `rgb(${v|0},${v|0},${v|0})`; x.fillRect(i, 0, 1, 32); } }, 24, 4, true),
+  vest:ctex(64, 64, (x, w, h) => { x.fillStyle = '#c0c0c0'; x.fillRect(0, 0, w, h); x.fillStyle = '#202020'; for (let j = 0; j < 8; j++) for (let i = 0; i < 8; i++){ x.beginPath(); x.arc(i*8 + (j%2)*4 + 2, j*8 + 4, 2, 0, 7); x.fill(); } }, 14, 10, true)
+};
+const grime = (base, n, light) => ctex(256, 256, (x, w, h) => {
+  if (base) x.drawImage(base.image, 0, 0, w, h); else { x.fillStyle = '#fff'; x.fillRect(0, 0, w, h); }
+  for (let i = 0; i < n; i++){ const r = 10 + rnd()*40, X = rnd()*w, Y = rnd()*h, g = x.createRadialGradient(X, Y, 0, X, Y, r);
+    const c = light && rnd() < .5 ? '235,225,205' : '70,58,44'; g.addColorStop(0, `rgba(${c},${.03 + rnd()*.07})`); g.addColorStop(1, `rgba(${c},0)`); x.fillStyle = g; x.fillRect(X - r, Y - r, 2*r, 2*r); }
+  x.strokeStyle = 'rgba(60,50,40,.18)'; x.lineWidth = .8;
+  for (let i = 0; i < n/3; i++){ const X = rnd()*w, Y = rnd()*h; x.beginPath(); x.moveTo(X, Y); x.lineTo(X + rnd()*14 - 7, Y + rnd()*14 - 7); x.stroke(); }
+});
+const TX = {
+  tee:weave(10, 10), denim:weave(8, 14), jacket:weave(10, 12),
+  vest:ctex(64, 64, (x, w, h) => { x.fillStyle = '#fff'; x.fillRect(0, 0, w, h); x.fillStyle = 'rgba(40,60,0,.28)';
+    for (let j = 0; j < 8; j++) for (let i = 0; i < 8; i++){ x.beginPath(); x.arc(i*8 + (j%2)*4 + 2, j*8 + 4, 1.7, 0, 7); x.fill(); } }, 14, 10),
+  refl:ctex(64, 16, (x, w, h) => { x.fillStyle = '#e9ecef'; x.fillRect(0, 0, w, h); for (let i = 0; i < w; i += 3){ x.fillStyle = 'rgba(0,0,0,.06)'; x.fillRect(i, 0, 1, h); } }, 20, 1),
+  zip:ctex(16, 64, (x, w, h) => { x.fillStyle = '#3a3d42'; x.fillRect(0, 0, w, h); x.fillStyle = '#c9ccd1';
+    for (let j = 0; j < h; j += 4){ x.fillRect(j%8 ? 2 : 8, j, 6, 2); } }, 1, 14),
+  concrete:ctex(256, 256, (x, w, h) => { x.fillStyle = '#7d8087'; x.fillRect(0, 0, w, h);
+    for (let i = 0; i < 2600; i++){ const g = 90 + rnd()*70|0; x.fillStyle = `rgba(${g},${g+2},${g+6},.35)`; x.fillRect(rnd()*w, rnd()*h, 1 + rnd()*3, 1 + rnd()*3); }
+    x.strokeStyle = 'rgba(0,0,0,.18)'; x.lineWidth = 2; x.strokeRect(0, 0, w, h); }, 8, 8),
+  wall:ctex(128, 128, (x, w, h) => { for (let i = 0; i < w; i++){ const v = 60 + 22*Math.sin(i/w*Math.PI*8); x.fillStyle = `rgb(${v},${v+4},${v+10})`; x.fillRect(i, 0, 1, h); } }, 14, 1),
+  peg:ctex(64, 64, (x, w, h) => { x.fillStyle = '#c9b48a'; x.fillRect(0, 0, w, h); x.fillStyle = '#5a4a30';
+    for (let j = 4; j < h; j += 8) for (let i = 4; i < w; i += 8){ x.beginPath(); x.arc(i, j, 1.4, 0, 7); x.fill(); } }, 10, 8),
+  hazard:ctex(512, 64, (x, w, h) => { x.fillStyle = '#ffc21a'; x.fillRect(0, 0, w, h); x.fillStyle = '#1c1e22';
+    for (let i = -64; i < w; i += 64){ x.beginPath(); x.moveTo(i, h); x.lineTo(i+32, h); x.lineTo(i+64, 0); x.lineTo(i+32, 0); x.fill(); } }, 6, 1),
+  sign:ctex(256, 320, (x, w, h) => { x.fillStyle = '#f4f4f2'; x.fillRect(0, 0, w, h);
+    x.fillStyle = '#1c5fb8'; x.beginPath(); x.arc(128, 120, 96, 0, 7); x.fill();
+    x.fillStyle = '#fff'; x.beginPath(); x.arc(128, 132, 52, Math.PI, 0); x.fill(); x.fillRect(64, 128, 128, 14); x.fillRect(122, 72, 12, 56);
+    x.fillStyle = '#1c5fb8'; x.font = '700 34px "IBM Plex Sans KR","Malgun Gothic",sans-serif'; x.textAlign = 'center';
+    x.fillText('보호구 착용', 128, 262); x.font = '600 24px "IBM Plex Sans KR","Malgun Gothic",sans-serif'; x.fillText('PPE REQUIRED', 128, 298); })
+};
+
+// worn versions of the cloth / plastic / leather maps
+const W = { tee:grime(null, 70), pants:grime(null, 90, true), jacket:grime(null, 110, true), vest:grime(null, 90), hat:grime(null, 60), boot:grime(null, 140, true), glove:grime(null, 80) };
+for (const [k, r] of Object.entries({tee:[3, 3], pants:[2, 4], jacket:[3, 3], vest:[3, 2], hat:[2, 2], boot:[3, 3], glove:[2, 2]})) W[k].repeat.set(...r);
+// ---------- materials ----------
+const lin = c => new T.Color(c).convertSRGBToLinear();
+function M(c, o={}){
+  const P = o.phys ? T.MeshPhysicalMaterial : T.MeshStandardMaterial; delete o.phys;
+  if (o.emissive !== undefined) o.emissive = lin(o.emissive);
+  return new P(Object.assign({roughness:.7, envMapIntensity:.8}, o, {color:lin(c)}));
+}
+const DS = T.DoubleSide;
+const mat = {
+  skin:M(0xc4936f,{phys:true, roughness:.62, sheen:.25, sheenColor:lin(0xff9c80), sheenRoughness:.6}), face:M(0xffffff,{phys:true, vertexColors:true, roughness:.6, sheen:.25, sheenColor:lin(0xff9c80), sheenRoughness:.6}), lip:M(0xb86a5e,{roughness:.5}), hair:M(0x171310,{phys:true, roughness:.75, sheen:.3, sheenColor:lin(0x5a3d2a), sheenRoughness:.4, bumpMap:BH.hair, bumpScale:.04}), brow:M(0x241c17,{roughness:.8}),
+  sclera:M(0xf4f1ea,{roughness:.25}), iris:M(0x3a2618,{roughness:.15, envMapIntensity:1.5}),
+  tee:M(0x4a4e42,{roughness:.95, map:W.tee}), pants:M(0x3b3e42,{roughness:.95, map:W.pants}), belt:M(0x1d1d1f,{roughness:.45}),
+  buckle:M(0xb7bcc4,{roughness:.25, metalness:.9}), shoe:M(0x6b6f76,{roughness:.6}), shoeSole:M(0xdedad2,{roughness:.8}),
+  hat:M(0xe6e1d4,{phys:true, roughness:.45, clearcoat:.5, clearcoatRoughness:.35, side:DS, map:W.hat}), hatIn:M(0x2a2a2c,{roughness:.6}),
+  strap:M(0x2f3033,{roughness:.7}),
+  lens:M(0xa9dcff,{phys:true, roughness:.05, metalness:0, transparent:true, opacity:.32, clearcoat:1, side:DS, envMapIntensity:2}),
+  gframe:M(0x23313c,{roughness:.55}), gstrap:M(0x2a6bb8,{roughness:.8}),
+  earR:M(0xd8312e,{phys:true, roughness:.35, clearcoat:.8, side:DS}), earPad:M(0x18181a,{roughness:.9}), earMetal:M(0xaeb3ba,{roughness:.3, metalness:.9}),
+  mask:M(0xf1efe8,{roughness:.9, side:DS, map:weave(6, 6)}), valve:M(0x6c727a,{roughness:.4, metalness:.3}), noseClip:M(0xc9cdd2,{roughness:.3, metalness:.8}),
+  jacket:M(0x3e4c5e,{roughness:.93, side:DS, map:W.jacket}), jacketDk:M(0x2c3644,{roughness:.9, side:DS, map:W.jacket}),
+  zip:M(0xffffff,{roughness:.4, metalness:.4, map:TX.zip}), zipPull:M(0xc9ccd1,{roughness:.25, metalness:.9}),
+  vest:M(0xc2e01e,{roughness:.75, emissive:0x1a2200, side:DS, map:W.vest, bumpMap:BH.vest, bumpScale:.005}), vestEdge:M(0x8e9a2a,{roughness:.7, side:DS}),
+  refl:M(0xffffff,{roughness:.22, metalness:.55, side:DS, map:TX.refl, envMapIntensity:1.6}),
+  glove:M(0xd9772a,{roughness:.9, map:W.glove, bumpMap:BH.knit, bumpScale:.02}), glovePalm:M(0x2f3136,{roughness:.55, bumpMap:BH.leather, bumpScale:.02}), knit:M(0x3d4046,{roughness:.95, bumpMap:BH.knit, bumpScale:.03}),
+  boot:M(0x3a2e24,{roughness:.6, envMapIntensity:.8, map:W.boot, bumpMap:BH.leather, bumpScale:.025}), bootSole:M(0x141414,{roughness:.9}), bootMid:M(0xffc21a,{roughness:.55}),
+  lace:M(0xd7b46a,{roughness:.8}),
+  steel:M(0x3f5a4a,{roughness:.45, metalness:.6}), chrome:M(0xc7ccd3,{roughness:.2, metalness:1}), shelf:M(0x7a5c3e,{roughness:.75, map:weave(4, 1)}),
+  peg:M(0xffffff,{roughness:.85, map:TX.peg}), floor:M(0xb8b0a2,{roughness:.88, map:TX.concrete, bumpMap:BH.concrete, bumpScale:.04}), lane:M(0xffc21a,{roughness:.7}),
+  wall:M(0xbdb6a8,{roughness:.7, metalness:.25, map:TX.wall}), hazard:new T.MeshBasicMaterial({map:TX.hazard}), sign:M(0xffffff,{roughness:.5, map:TX.sign})
+};
+mat.tee.userData.wr = .0009; mat.pants.userData.wr = .0012; mat.jacket.userData.wr = .0015;
+
+// ---------- geometry helpers ----------
+const V2 = (a, b) => new T.Vector2(a, b), V3 = (a, b, c) => new T.Vector3(a, b, c);
+const smooth = (pts, n=40) => new T.SplineCurve(pts.map(p => V2(Math.max(p[0], 1e-4), p[1]))).getPoints(n);
+const lathe = (pts, seg=48, ps=0, pl=Math.PI*2, n=40) => new T.LatheGeometry(smooth(pts, n), seg, ps, pl);
+function mesh(geo, m, parent, pos, scale, rot){
+  const o = new T.Mesh(geo, m); o.castShadow = true; o.receiveShadow = true;
+  if (pos) o.position.set(...pos); if (scale) o.scale.set(...scale); if (rot) o.rotation.set(...rot);
+  parent.add(o); return o;
+}
+const sph = (r, ...a) => new T.SphereGeometry(r, 40, 24, ...a);
+function limb(parent, a, b, radii, m, open){            // tapered lathe between two points
+  const A = V3(...a), B = V3(...b), d = B.clone().sub(A), L = d.length(), k = radii.length;
+  const pts = radii.map((r, i) => [r, L*i/(k-1)]);
+  if (!open){ pts.unshift([1e-4, -radii[0]*.35]); pts.push([1e-4, L + radii[k-1]*.35]); }
+  const g = lathe(pts, 28, 0, Math.PI*2, 24); if (m.userData.wr) wrinkle(g, m.userData.wr); g.translate(0, -L/2, 0);
+  const o = mesh(g, m, parent); o.position.copy(A).add(B).multiplyScalar(.5);
+  o.quaternion.setFromUnitVectors(V3(0, 1, 0), d.normalize()); return o;
+}
+function wrinkle(g, amp, y0=-1e9, y1=1e9){
+  const p = g.attributes.position;
+  for (let i = 0; i < p.count; i++){
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i), r = Math.hypot(x, z); if (r < 1e-3 || y < y0 || y > y1) continue;
+    const a = Math.atan2(x, z), k = 1 + amp*(Math.sin(y*140 + a*3)*.6 + Math.sin(y*61 - a*5 + 1)*.4)/r;
+    p.setX(i, x*k); p.setZ(i, z*k);
+  }
+  g.computeVertexNormals(); return g;
+}
+function filterTris(geo, keep){
+  const g = geo.index ? geo.toNonIndexed() : geo, p = g.attributes.position, out = new T.BufferGeometry();
+  const names = Object.keys(g.attributes), arrs = Object.fromEntries(names.map(n => [n, []]));
+  for (let i = 0; i < p.count; i += 3){
+    const cx = (p.getX(i) + p.getX(i+1) + p.getX(i+2))/3, cy = (p.getY(i) + p.getY(i+1) + p.getY(i+2))/3, cz = (p.getZ(i) + p.getZ(i+1) + p.getZ(i+2))/3;
+    if (!keep(cx, cy, cz, Math.min(p.getY(i), p.getY(i+1), p.getY(i+2)))) continue;
+    for (const n of names){ const a = g.attributes[n]; for (let j = 0; j < 3; j++) for (let c = 0; c < a.itemSize; c++) arrs[n].push(a.array[(i+j)*a.itemSize + c]); }
+  }
+  for (const n of names) out.setAttribute(n, new T.Float32BufferAttribute(arrs[n], g.attributes[n].itemSize));
+  return out;
+}
+function band(R, tube, arc, widen, rotY=0){              // flat strap = squashed torus arc
+  const g = new T.TorusGeometry(R, tube, 6, 48, arc); g.scale(1, 1, widen); if (rotY) g.rotateY(rotY); return g;
+}
+function roundSole(w, l, r, depth, bevel){
+  const s = new T.Shape(), x0 = -w/2, y0 = -l/2;
+  s.moveTo(x0 + r, y0); s.lineTo(x0 + w - r, y0); s.quadraticCurveTo(x0 + w, y0, x0 + w, y0 + r);
+  s.lineTo(x0 + w, y0 + l - r*1.6); s.quadraticCurveTo(x0 + w, y0 + l, x0 + w/2, y0 + l); s.quadraticCurveTo(x0, y0 + l, x0, y0 + l - r*1.6);
+  s.lineTo(x0, y0 + r); s.quadraticCurveTo(x0, y0, x0 + r, y0);
+  const g = new T.ExtrudeGeometry(s, {depth, bevelEnabled:true, bevelThickness:bevel, bevelSize:bevel, bevelSegments:3, curveSegments:16});
+  g.rotateX(Math.PI/2); g.translate(0, depth + bevel, 0); return g;      // shape y → world -z (front = +l/2 → -z), flip below
+}
+
+// ---------- worker: MakeHuman (CC0) model baked in Blender → worker.glb ----------
+const FIT = {"upperarm_l":[0.1897,1.3449,0.0117],"lowerarm_l":[0.229,1.0995,-0.0005],"hand_l":[0.2416,0.8466,0.0298],"foot_l":[0.1867,0.0694,0.0082],"calf_l":[0.1461,0.4774,0.0201],"thigh_l":[0.1051,0.8993,-0.0136],"hand_tip_l":[0.2383,0.8134,0.0398],"upperarm_r":[-0.1897,1.3449,0.0117],"lowerarm_r":[-0.229,1.0995,-0.0005],"hand_r":[-0.2416,0.8466,0.0298],"foot_r":[-0.1867,0.0694,0.0082],"calf_r":[-0.1461,0.4774,0.0201],"thigh_r":[-0.1051,0.8993,-0.0136],"hand_tip_r":[-0.2383,0.8134,0.0398],"head":[0.0,1.5408,0.0468],"head_tail":[0.0,1.7018,0.0319],"neck_01":[0.0,1.4469,0.0055],"neck_01_tail":[0.0,1.5408,0.0468],"spine_03":[0.0,1.1128,-0.0346],"spine_03_tail":[0.0,1.2449,-0.0553],"pelvis":[0.0,0.9039,-0.0031],"pelvis_tail":[0.0,0.9894,-0.0341],"height":1.6955,"eyes":[0.0,1.5852,0.1268],"eye_span":0.0899,"head_box":{"x":[-0.0881,0.0881],"y":[1.5414,1.6955],"z":[-0.0601,0.1602]},"hair_top":1.711,"torso_overall":[[0.85,0.172,0.1269,0.1052],[0.8757,0.1702,0.1312,0.11],[0.9014,0.163,0.1366,-0.0383],[0.9271,0.16,0.1348,0.1086],[0.9528,0.1578,0.136,0.1017],[0.9785,0.1577,0.1356,0.0933],[1.0042,0.1507,0.1342,0.0894],[1.0299,0.1486,0.1352,0.0873],[1.0556,0.1479,0.134,0.0869],[1.0813,0.1478,0.1338,0.0867],[1.107,0.1518,0.136,0.0854],[1.1327,0.1527,0.1365,0.0889],[1.1584,0.1604,0.1387,0.0914],[1.1842,0.1741,0.1444,0.096],[1.2099,0.1743,0.1446,0.1031],[1.2356,0.173,0.1487,0.1093],[1.2613,0.174,0.1482,0.1113],[1.287,0.1648,0.1392,0.1074],[1.3127,0.1731,0.1335,0.1062],[1.3384,0.1692,0.126,0.1016],[1.3641,0.1672,0.0996,0.0933],[1.3898,0.1704,0.0958,0.0857],[1.4155,0.1616,0.0796,0.0757],[1.4412,0.1321,0.0497,0.0557],[1.4669,0.0722,-0.001,0.0355]],"torso_casual":[[0.85,0.1718,0.117,0.1054],[0.8757,0.1735,0.1494,0.1129],[0.9014,0.1743,0.1476,0.1106],[0.9271,0.1733,0.1471,0.1067],[0.9528,0.169,0.1461,0.101],[0.9785,0.162,0.1459,0.0951],[1.0042,0.16,0.1462,0.0971],[1.0299,0.1639,0.1462,0.1065],[1.0556,0.1616,0.1492,0.1082],[1.0813,0.1623,0.1469,0.1066],[1.107,0.1627,0.1474,0.1052],[1.1327,0.1669,0.1496,0.1039],[1.1584,0.1713,0.1515,0.1049],[1.1842,0.1724,0.1529,0.1044],[1.2099,0.1739,0.1503,0.1043],[1.2356,0.1745,0.148,0.1037],[1.2613,0.1741,0.1458,0.1027],[1.287,0.1734,0.142,0.1035],[1.3127,0.173,0.1372,0.1025],[1.3384,0.1717,0.1224,0.0986],[1.3641,0.174,0.1061,0.0934],[1.3898,0.1689,0.09,0.0825],[1.4155,0.1744,0.0752,0.0736],[1.4412,0.1425,0.0434,0.0542]],"ankle":[]};
+const person = new T.Group(); scene.add(person);
+person.position.x = -.34;
+const parts = {};
+// head gear was modelled on a reference head; map it onto the measured head
+const HM = (() => {
+  const eyeY = FIT.eyes[1], eyeZ = FIT.eyes[2], top = FIT.hair_top + .004, back = FIT.head_box.z[0] - .014, hw = FIT.head_box.x[1] + .012;
+  const sy = (top - eyeY)/(1.785 - 1.671), sz = (eyeZ - back)/(.072 + .106), sx = hw/.103;
+  return {s:[sx, sy, sz], o:[0, eyeY - 1.671*sy, back + .106*sz]};
+})();
+function headWrap(g){ const h = new T.Group(); h.scale.set(...HM.s); h.position.set(...HM.o); g.add(h); return h; }
+
+// torso cross-sections (front/back measured separately) → fitted vest shell
+const TR = (() => {
+  const a = FIT.torso_overall, b = FIT.torso_casual, rows = a.map(r => {
+    const c = b.reduce((m, q) => Math.abs(q[0] - r[0]) < Math.abs(m[0] - r[0]) ? q : m, b[0]);
+    return [r[0], Math.max(r[1], c[1]), Math.max(r[2], c[2]), Math.max(r[3], c[3])];
+  });
+  return rows.map((r, i) => { const p = rows[Math.max(0, i - 1)], n = rows[Math.min(rows.length - 1, i + 1)]; return [r[0], (p[1] + 2*r[1] + n[1])/4, (p[2] + 2*r[2] + n[2])/4, (p[3] + 2*r[3] + n[3])/4]; });
+})();
+function rowAt(y){
+  for (let i = 0; i < TR.length - 1; i++) if (y >= TR[i][0] && y <= TR[i + 1][0]){ const t = (y - TR[i][0])/(TR[i + 1][0] - TR[i][0]); return TR[i].map((v, j) => v + (TR[i + 1][j] - v)*t); }
+  return y < TR[0][0] ? TR[0] : TR[TR.length - 1];
+}
+const ringPt = (y, a, pad) => { const r = rowAt(y), c = Math.cos(a); return V3((r[1] + pad)*Math.sin(a), y, c > 0 ? (r[2] + pad)*c : (r[3] + pad)*c); };
+function ellShell(y0, y1, n, pad, gap, seg, cut){
+  const pos = [], uv = [], idx = [];
+  for (let i = 0; i <= n; i++){
+    const y = y0 + (y1 - y0)*i/n;
+    for (let j = 0; j <= seg; j++){ const p = ringPt(y, gap/2 + (Math.PI*2 - gap)*j/seg, pad); pos.push(p.x, p.y, p.z); uv.push(j/seg*6, i/n*3); }
+  }
+  for (let i = 0; i < n; i++) for (let j = 0; j < seg; j++){
+    if (cut && cut(gap/2 + (Math.PI*2 - gap)*(j + .5)/seg, y0 + (y1 - y0)*(i + .5)/n)) continue;
+    const a = i*(seg + 1) + j, b = a + seg + 1; idx.push(a, a + 1, b, b, a + 1, b + 1);
+  }
+  const g = new T.BufferGeometry();
+  g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2));
+  g.setIndex(idx); g.computeVertexNormals(); return g;
+}
+// copy the skin of the hands, pushed out a few mm → gloves that fit the real fingers
+function gloveGeo(){
+  const out = [], wy = FIT.hand_l[1] + .012;
+  for (const m of parts.bodyMeshes){
+    const g = m.geometry, p = g.attributes.position, nrm = g.attributes.normal, ix = g.index ? g.index.array : null, n = ix ? ix.length : p.count;
+    for (let t = 0; t < n; t += 3){
+      const id = [0, 1, 2].map(k => ix ? ix[t + k] : t + k);
+      if (!id.every(i => p.getY(i) < wy && p.getY(i) > .6 && Math.abs(p.getX(i)) > .15)) continue;
+      for (const i of id) out.push(p.getX(i) + nrm.getX(i)*.0045, p.getY(i) + nrm.getY(i)*.0045, p.getZ(i) + nrm.getZ(i)*.0045);
+    }
+  }
+  const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(out, 3));
+  const mg = T.BufferGeometryUtils ? T.BufferGeometryUtils.mergeVertices(g, 1e-4) : g; mg.computeVertexNormals(); return mg;
+}
+
+const HEAD = {
+  hat(g){
+    const hz = 1.675, sc = [1, 1, 1.12];
+    mesh(lathe([[.0001,.132],[.05,.128],[.09,.113],[.117,.086],[.13,.05],[.135,.016],[.136,0]], 56), mat.hat, g, [0, hz, 0], sc);
+    mesh(lathe([[.124,.0],[.12,.03]], 48, 0, Math.PI*2, 3), mat.hatIn, g, [0, hz, 0], sc);
+    // brim: wider visor at the front
+    const s = new T.Shape(), hole = new T.Path();
+    for (let i = 0; i <= 64; i++){ const t = i/64*Math.PI*2, zf = Math.cos(t) > 0 ? .205 : .168; const X = .158*Math.sin(t), Z = zf*Math.cos(t); i ? s.lineTo(X, -Z) : s.moveTo(X, -Z); }
+    for (let i = 0; i <= 64; i++){ const t = i/64*Math.PI*2, X = .13*Math.sin(t), Z = .148*Math.cos(t); i ? hole.lineTo(X, -Z) : hole.moveTo(X, -Z); }
+    s.holes.push(hole);
+    const bg = new T.ExtrudeGeometry(s, {depth:.004, bevelEnabled:true, bevelThickness:.002, bevelSize:.003, bevelSegments:2}); bg.rotateX(-Math.PI/2);
+    mesh(bg, mat.hat, g, [0, hz - .004, 0]);
+    // three ribs
+    for (const a of [0, -.32, .32]){
+      const rg = new T.TorusGeometry(.13, .006, 8, 48, Math.PI); rg.scale(1, 1, 1.6); rg.rotateY(Math.PI/2); rg.scale(1, 1, 1.12);
+      mesh(rg, mat.hat, g, [0, hz + .002, 0], [1, 1.0, 1], [0, 0, a]);
+    }
+    mesh(new T.TorusGeometry(.098, .003, 8, 56), mat.strap, g, [0, hz - .05, .012], [1, 1.02, 1], [-.32, 0, 0]);
+    for (const s2 of [-1, 1]) mesh(new T.BoxGeometry(.012, .02, .02), mat.strap, g, [s2*.124, hz - .005, .0]);
+  },
+  goggles(g){
+    const y0 = 1.667, R = .121, ph0 = Math.PI/2 - .98, phL = 1.96, th0 = Math.PI/2 - .21, thL = .42;
+    mesh(new T.SphereGeometry(R, 40, 8, ph0, phL, th0, thL), mat.lens, g, [0, y0, 0], [1, 1, 1.04]);
+    const P = (ph, th, r) => V3(-r*Math.cos(ph)*Math.sin(th), r*Math.cos(th), r*Math.sin(ph)*Math.sin(th)*1.04);
+    const rimPts = [];
+    for (let i = 0; i <= 30; i++) rimPts.push(P(ph0 + phL*i/30, th0, R + .002));
+    for (let i = 0; i <= 6; i++) rimPts.push(P(ph0 + phL, th0 + thL*i/6, R + .002));
+    for (let i = 30; i >= 0; i--){ const ph = ph0 + phL*i/30, dip = Math.abs(i - 15) < 3 ? .012*(1 - Math.abs(i - 15)/3) : 0; rimPts.push(P(ph, th0 + thL - dip*6, R + .002)); }
+    for (let i = 6; i >= 0; i--) rimPts.push(P(ph0, th0 + thL*i/6, R + .002));
+    mesh(new T.TubeGeometry(new T.CatmullRomCurve3(rimPts, true), 160, .0065, 8, true), mat.gframe, g, [0, y0, 0]);
+    for (let i = -1; i <= 1; i++){ const p = P(Math.PI/2 + i*.45, th0 - .02, R + .004); mesh(new T.BoxGeometry(.012, .006, .01), mat.gframe, g, [p.x, y0 + p.y + .002, p.z], null, [0, i*.45, 0]); }
+    const st = new T.TorusGeometry(.112, .0035, 6, 40, Math.PI + .5); st.scale(1, 1, 4.2); st.rotateX(-Math.PI/2); st.rotateY(-.25);
+    mesh(st, mat.gstrap, g, [0, y0, -.004]);
+  },
+  ear(g){
+    const hb = band(.128, .009, Math.PI, 2.4); mesh(hb, mat.earR, g, [0, 1.655, -.004], [1, 1.16, 1]);
+    mesh(band(.12, .007, Math.PI*.5, 2.2), mat.earPad, g, [0, 1.655, -.004], [1, 1.16, 1], [0, 0, Math.PI*.25]);
+    for (const s of [-1, 1]){
+      const cup = lathe([[.0001,.044],[.03,.043],[.043,.032],[.047,.014],[.045,0]], 40); cup.rotateZ(s > 0 ? -Math.PI/2 : Math.PI/2);
+      mesh(cup, mat.earR, g, [s*.1, 1.648, -.004], [1, 1.12, 1]);
+      mesh(new T.TorusGeometry(.036, .012, 10, 32), mat.earPad, g, [s*.1, 1.648, -.004], [1, 1.12, 1], [0, Math.PI/2, 0]);
+      mesh(new T.CylinderGeometry(.004, .004, .07, 8), mat.earMetal, g, [s*.13, 1.705, -.004], null, [0, 0, -s*.08]);
+    }
+  },
+  mask(g){
+    const cup = lathe([[.0001,.056],[.026,.054],[.046,.042],[.058,.022],[.062,0]], 48); cup.rotateX(Math.PI/2);
+    mesh(cup, mat.mask, g, [0, 1.612, .066], [1, 1.08, 1]);
+    for (let i = 0; i < 5; i++) mesh(new T.TorusGeometry(.024 + i*.008, .0012, 4, 40, Math.PI), mat.mask, g, [0, 1.612, .118 - i*.007 - i*i*.0012], [1, 1.08, 1], [0, 0, 0]);
+    mesh(new T.CylinderGeometry(.019, .021, .014, 24), mat.valve, g, [0, 1.596, .122], null, [Math.PI/2, 0, 0]);
+    for (let i = 0; i < 4; i++) mesh(new T.BoxGeometry(.03, .0025, .004), mat.strap, g, [0, 1.588 + i*.006, .13]);
+    mesh(new T.TorusGeometry(.03, .002, 4, 24, Math.PI*.7), mat.noseClip, g, [0, 1.65, .098], [1, .6, 1], [-.5, 0, Math.PI*.15]);
+    for (const y of [1.645, 1.585]){ const st = new T.TorusGeometry(.104, .0025, 6, 40, Math.PI + .6); st.scale(1, 1, 2.2); st.rotateX(-Math.PI/2); st.rotateY(-.3); mesh(st, mat.strap, g, [0, y, -.006]); }
+  }
+};
+const BUILD = {
+  vest(g){
+    const yTop = FIT.upperarm_l[1] + .015, yArm = FIT.upperarm_l[1] - .135, yBot = .9, pad = .03, gap = .42;
+    const cut = (a, y) => Math.abs(Math.sin(a)) > .8 && y > yArm;
+    mesh(ellShell(yBot, yTop, 34, pad, gap, 72, cut), mat.vest, g);
+    for (const y of [.99, 1.1]) mesh(ellShell(y, y + .04, 2, pad + .003, gap, 72, cut), mat.refl, g);
+    const yS = FIT.neck_01[1] + .01, top = rowAt(yTop);
+    for (const s of [-1, 1]){
+      const R = yS - (yTop - .04), zf = top[2] + pad, zb = top[3] + pad;
+      const st = new T.TorusGeometry(R, .009, 6, 40, Math.PI); st.scale(1, 1, 3.6); st.rotateY(Math.PI/2); st.scale(1, 1, (zf + zb)/2/R);
+      mesh(st, mat.vest, g, [s*.1, yTop - .04, (zf - zb)/2]);
+      mesh(new T.BoxGeometry(.028, .17, .004), mat.refl, g, [s*.1, yTop - .1, rowAt(yTop - .1)[2] + pad + .004]);
+      mesh(new T.BoxGeometry(.028, .17, .004), mat.refl, g, [s*.1, yTop - .1, -rowAt(yTop - .1)[3] - pad - .004]);
+      const edge = []; for (let i = 0; i <= 20; i++) edge.push(ringPt(yBot + (yTop - yBot)*i/20, s > 0 ? gap/2 : Math.PI*2 - gap/2, pad + .002));
+      mesh(new T.TubeGeometry(new T.CatmullRomCurve3(edge), 40, .006, 6), mat.vestEdge, g);
+    }
+    const pk = ringPt(.96, Math.PI*2 - .55, pad + .004);
+    mesh(new T.BoxGeometry(.06, .07, .006), mat.vestEdge, g, [pk.x, pk.y, pk.z], null, [0, -.5, 0]);
+  },
+  gloves(g){
+    mesh(gloveGeo(), mat.glove, g);
+    for (const s of [-1, 1]){
+      const h = FIT[s > 0 ? 'hand_l' : 'hand_r'];
+      mesh(new T.CylinderGeometry(.036, .034, .055, 24, 1, true), mat.knit, g, [h[0], h[1] + .028, h[2] - .004]).material.side = T.DoubleSide;
+    }
+  },
+  jacket(g){ g.add(parts.overall); },
+  boots(g){ g.add(parts.boots); }
+};
+
+// ---------- factory set: floor, wall, rack ----------
+{
+  const f = mesh(new T.PlaneGeometry(30, 30), mat.floor, scene, [0, 0, 0], null, [-Math.PI/2, 0, 0]); f.castShadow = false;
+  for (const z of [.7, -.62]){ const l = mesh(new T.PlaneGeometry(30, .07), mat.lane, scene, [0, .002, z], null, [-Math.PI/2, 0, 0]); l.castShadow = false; }
+  const w = mesh(new T.PlaneGeometry(14, 5), mat.wall, scene, [.4, 2.5, -1.05]); w.castShadow = false;
+  const hz = mesh(new T.PlaneGeometry(14, .2), mat.hazard, scene, [.4, .3, -1.045]); hz.castShadow = false;
+  mesh(new T.BoxGeometry(.5, .62, .01), mat.sign, scene, [-1.25, 1.55, -1.04]).castShadow = false;
+  for (const x of [-2.6, 3.4]) mesh(new T.BoxGeometry(.14, 5, .14), mat.steel, scene, [x, 2.5, -1]);
+}
+const RZ = -.2, rack = new T.Group(); scene.add(rack);
+for (const x of [.28, 1.56]){
+  mesh(new T.BoxGeometry(.035, 1.9, .035), mat.steel, rack, [x, .95, RZ - .14]);
+  mesh(new T.BoxGeometry(.035, 1.9, .035), mat.steel, rack, [x, .95, RZ + .14]);
+  mesh(new T.BoxGeometry(.04, .02, .34), mat.steel, rack, [x, .01, RZ]);
+}
+mesh(new T.BoxGeometry(.035, .5, .035), mat.steel, rack, [.93, .25, RZ + .14]);
+mesh(new T.BoxGeometry(.035, .5, .035), mat.steel, rack, [.93, .25, RZ - .14]);
+mesh(new T.CylinderGeometry(.011, .011, 1.28, 16), mat.chrome, rack, [.92, 1.62, RZ], null, [0, 0, Math.PI/2]);
+mesh(new T.BoxGeometry(1.32, .028, .34), mat.shelf, rack, [.92, 1.84, RZ]);
+mesh(new T.BoxGeometry(1.32, .04, .012), mat.steel, rack, [.92, 1.834, RZ + .172]);
+mesh(new T.BoxGeometry(.63, .028, .34), mat.shelf, rack, [1.245, .5, RZ]);
+mesh(new T.BoxGeometry(.63, .04, .012), mat.steel, rack, [1.245, .494, RZ + .172]);
+mesh(new T.PlaneGeometry(1.28, .7), mat.peg, rack, [.92, 2.22, RZ - .16]).castShadow = false;
+for (const x of [.56, 1.24]){
+  mesh(new T.TorusGeometry(.022, .0035, 8, 20, Math.PI*1.4), mat.chrome, rack, [x, 1.6, RZ], null, [0, 0, -.2]);
+  mesh(new T.TubeGeometry(new T.CatmullRomCurve3([V3(-.2, 0, 0), V3(-.05, .055, 0), V3(0, .07, 0), V3(.05, .055, 0), V3(.2, 0, 0), V3(-.2, 0, 0)], false, 'catmullrom', .1), 48, .005, 6), mat.chrome, rack, [x, 1.5, RZ + .01]);
+}
+
+// where each item rests on the rack: [x centre, how it sits]
+const SLOT = {hat:[.5, 'top'], ear:[.8, 'top'], goggles:[1.07, 'top'], mask:[1.36, 'top'], jacket:[.56, 'bar'], vest:[1.24, 'bar'], gloves:[1.245, 'low'], boots:[1.245, 'floor']};
+const SPOT = {};
+const items = {};
+function placeRack(k){ const g = items[k].g; g.position.copy(SPOT[k]); g.rotation.set(0, 0, 0); }
+function targetWorld(k, on){
+  const p = new T.Vector3(), q = new T.Quaternion(), s = new T.Vector3();
+  if (on){ person.updateMatrixWorld(); person.matrixWorld.decompose(p, q, s); }
+  else p.copy(SPOT[k]);
+  return {p, q};
+}
+function wearNow(k){ const it = items[k]; it.on = true; person.add(it.g); it.g.position.set(0, 0, 0); it.g.rotation.set(0, 0, 0); }
+function toggle(k, want){
+  const it = items[k]; if (!it) return;
+  const on = want === undefined ? !it.on : want;
+  if (on === it.on) return;
+  scene.attach(it.g); it.on = on;
+  it.anim = {t:0, p0:it.g.position.clone(), q0:it.g.quaternion.clone()};
+  ui(); save();
+}
+function step(dt){
+  for (const k in items){
+    const it = items[k], a = it.anim; if (!a) continue;
+    a.t = Math.min(1, a.t + dt/.7);
+    const e = a.t < .5 ? 4*a.t**3 : 1 - (-2*a.t + 2)**3/2, tg = targetWorld(k, it.on);
+    it.g.position.lerpVectors(a.p0, tg.p, e); it.g.position.y += Math.sin(Math.PI*e)*.3;
+    it.g.quaternion.slerpQuaternions(a.q0, tg.q, e);
+    if (a.t >= 1){ it.anim = null; it.on ? wearNow(k) : placeRack(k); }
+  }
+  // the base T-shirt/jeans and sneakers sit under the coverall and boots
+  if (parts.casual) parts.casual.visible = !(items.jacket.on && !items.jacket.anim);
+  if (parts.shoes) parts.shoes.visible = !(items.boots.on && !items.boots.anim);
+}
+
+function loadWorker(){
+  const bin = Uint8Array.from(atob(window.WORKER_GLB || ''), c => c.charCodeAt(0)).buffer;
+  return new Promise((res, rej) => new T.GLTFLoader().parse(bin, '', gl => {
+    const root = gl.scene; root.updateMatrixWorld(true);
+    const all = []; root.traverse(o => { if (o.isMesh) all.push(o); });
+    const groups = {};
+    for (const m of all){
+      // bake node transforms so every part lives in person space
+      m.geometry = m.geometry.clone(); m.geometry.applyMatrix4(m.matrixWorld);
+      m.position.set(0, 0, 0); m.rotation.set(0, 0, 0); m.scale.set(1, 1, 1); m.updateMatrix();
+      m.castShadow = true; m.receiveShadow = true;
+      let n = m; while (n.parent && n.parent !== root) n = n.parent;
+      const key = (n.name || m.name).toLowerCase().replace(/[^a-z]/g, '');
+      const cutout = ['hair', 'eyebrows', 'eyelashes'].includes(key);
+      for (const mt of [].concat(m.material)){
+        mt.envMapIntensity = .7; if (mt.map) mt.map.anisotropy = 8;
+        mt.transparent = false; mt.depthWrite = true; mt.alphaTest = cutout ? .35 : 0; mt.side = cutout ? T.DoubleSide : mt.side; mt.needsUpdate = true;
+      }
+      if (cutout) m.castShadow = false;
+      (groups[key] = groups[key] || []).push(m);
+    }
+    const grp = key => { const g = new T.Group(); g.name = key; for (const m of groups[key] || []) g.add(m); return g; };
+    for (const key of ['body', 'eyes', 'eyebrows', 'eyelashes', 'hair', 'casual', 'shoes']) person.add(parts[key] = grp(key));
+    parts.bodyMeshes = groups.body || [];
+    parts.overall = grp('overall'); parts.boots = grp('boots');
+    res();
+  }, rej));
+}
+function buildItems(){
+  for (const k of ['hat', 'ear', 'goggles', 'mask', 'jacket', 'vest', 'gloves', 'boots']){
+    const g = new T.Group();
+    if (HEAD[k]) HEAD[k](headWrap(g)); else BUILD[k](g);
+    g.traverse(o => { if (o.isMesh) o.userData.item = k; });
+    const b = new T.Box3().setFromObject(g), c = b.getCenter(new T.Vector3()), [x, how] = SLOT[k];
+    const y = how === 'top' ? 1.854 - b.min.y : how === 'bar' ? 1.585 - b.max.y : how === 'low' ? .514 - b.min.y : -b.min.y;
+    SPOT[k] = new T.Vector3(x - c.x, y, RZ - c.z);
+    items[k] = {g, on:false, anim:null}; scene.add(g); placeRack(k);
+  }
+}
+
+
+// ---------- game ----------
+let zone = 0, cleared = 0, t0 = Date.now(), done = false;
+const $ = id => document.getElementById(id);
+$('gear').innerHTML = Object.keys(NAMES).map(k =>
+  `<button class="g" id="g-${k}" aria-pressed="false"><svg viewBox="0 0 40 40">${ICON[k]}</svg>${NAMES[k]}</button>`).join('');
+for (const k in NAMES) $('g-'+k).onclick = () => toggle(k);
+$('b-none').onclick = () => Object.keys(items).forEach((k, i) => setTimeout(() => toggle(k, false), i*90));
+$('enter').onclick = enter;
+
+let msgT;
+function say(text, kind, ms=1800){
+  const m = $('msg'); m.textContent = text; m.className = 'show ' + kind;
+  clearTimeout(msgT); msgT = setTimeout(() => m.className = '', ms);
+}
+function enter(){
+  if (done){ zone = 0; cleared = 0; t0 = Date.now(); done = false; ui(); say('처음부터 다시 시작해요', 'info'); return; }
+  const z = ZONES[zone], miss = z.need.filter(k => !items[k].on || items[k].anim);
+  if (miss.length){ say('빠진 장비: ' + miss.map(k => NAMES[k]).join(', '), 'stop', 2400); return; }
+  cleared++;
+  if (zone === ZONES.length - 1){
+    done = true; const s = Math.round((Date.now()-t0)/1000);
+    say(`모든 구역 통과! ${Math.floor(s/60)}분 ${s%60}초`, 'go', 4000);
+  } else { say(`${z.name} 입장 완료!`, 'go'); zone++; }
+  ui(); save();
+}
+function ui(){
+  if (!items.hat) return;
+  for (const k in items){
+    const b = $('g-'+k); b.setAttribute('aria-pressed', items[k].on);
+    b.classList.toggle('need', !done && ZONES[zone].need.includes(k));
+  }
+  const z = ZONES[zone];
+  $('zn').textContent = done ? `통과 ${ZONES.length}/${ZONES.length}` : `구역 ${zone+1}/${ZONES.length}`;
+  $('zname').textContent = done ? '모든 구역 통과' : z.name;
+  $('need').innerHTML = done ? '' : z.need.map(k => `<span class="chip${items[k].on?' ok':''}">${NAMES[k]}</span>`).join('');
+  $('enter').textContent = done ? '다시 하기' : '입장하기';
+}
+
+// ---------- input: drag to turn, click gear to toggle ----------
+const ray = new T.Raycaster(), ptr = new T.Vector2();
+let drag = null, rotY = 0, rotV = 0;
+function pick(e){
+  const r = stage.getBoundingClientRect();
+  ptr.set((e.clientX-r.left)/r.width*2-1, -(e.clientY-r.top)/r.height*2+1);
+  ray.setFromCamera(ptr, camera);
+  const hit = ray.intersectObjects(Object.values(items).map(i => i.g), true)[0];
+  return hit ? hit.object.userData.item : null;
+}
+stage.addEventListener('pointerdown', e => { drag = {x:e.clientX, moved:false, last:e.clientX}; try{ stage.setPointerCapture(e.pointerId); }catch(_){} });
+stage.addEventListener('pointermove', e => {
+  if (!drag){ stage.classList.toggle('hot', !!pick(e)); return; }
+  if (Math.abs(e.clientX-drag.x) > 5){ drag.moved = true; stage.classList.add('drag'); }
+  if (drag.moved){ rotV = (e.clientX-drag.last)*.012; rotY += rotV; drag.last = e.clientX; }
+});
+stage.addEventListener('pointerup', e => {
+  if (drag && !drag.moved){ const k = pick(e); if (k) toggle(k); }
+  drag = null; stage.classList.remove('drag'); save();
+});
+
+function resize(){
+  const w = stage.clientWidth, h = stage.clientHeight; if (!w || !h) return;
+  renderer.setSize(w, h, false); camera.aspect = w/h;
+  const tan = Math.tan(T.MathUtils.degToRad(camera.fov/2));
+  const dist = Math.max(2.15/2/tan, 2.6/2/(tan*camera.aspect));
+  camera.position.set(.52, 1.0, dist); camera.lookAt(.52, .98, 0); camera.updateProjectionMatrix();
+}
+const ro = new ResizeObserver(resize); ro.observe(stage);
+
+// ---------- state ----------
+function state(){ const s = {zone, cleared, done, rotY, el:Date.now()-t0}; for (const k in items) s[k] = items[k].on; return s; }
+function save(){ try{ localStorage.setItem('ppe-game', JSON.stringify(state())); }catch(_){} }
+window.claude?.hot?.snapshot?.(state);
+function start(s){
+  if (!s || !Object.keys(s).length){ try{ s = JSON.parse(localStorage.getItem('ppe-game') || 'null'); }catch(_){ s = null; } }
+  s = s || {zone:0, hat:true, jacket:true, rotY:-.35, el:0};      // opens mid-play: hard hat + coveralls on
+  for (const k in items) if (s[k]) wearNow(k);
+  zone = Math.min(s.zone || 0, ZONES.length-1); cleared = s.cleared || 0; done = !!s.done;
+  rotY = s.rotY || 0; t0 = Date.now() - (s.el || 0);
+  ui(); resize(); requestAnimationFrame(loop);
+}
+let last = performance.now();
+function loop(now){
+  const dt = Math.min(.05, (now-last)/1000); last = now;
+  if (!drag){ rotV *= .9; rotY += rotV; }
+  person.rotation.y = rotY;
+  step(dt); renderer.render(scene, camera); requestAnimationFrame(loop);
+}
+say('작업자 모델 불러오는 중…', 'info', 60000);
+loadWorker().then(() => { buildItems(); $('msg').className = ''; window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {}); })
+  .catch(e => { say('모델을 불러오지 못했어요: ' + (e && e.message || e), 'stop', 60000); });
+}
+</script>
+
+</body>
+</html>
